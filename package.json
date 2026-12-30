@@ -1,0 +1,21 @@
+{
+  "name": "neonverse",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": ["apps/server", "apps/web"],
+  "scripts": {
+    "dev": "npm-run-all --parallel dev:server dev:web",
+    "dev:server": "npm --workspace=@neonverse/server run dev",
+    "dev:web": "npm --workspace=@neonverse/web run dev",
+    "build": "npm --workspace=@neonverse/server run build && npm --workspace=@neonverse/web run build",
+    "start": "npm --workspace=@neonverse/server run start",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
+    "migrate": "npm --workspace=@neonverse/server run migrate",
+    "check": "npm --workspace=@neonverse/server run build && npm --workspace=@neonverse/web run build"
+  },
+  "devDependencies": {
+    "npm-run-all": "^4.1.5"
+  },
+  "engines": { "node": ">=20" }
+}
