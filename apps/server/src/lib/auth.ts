@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { config, SESSION_COOKIE, SESSION_MS } from "./config.js";
-import { q } from "./db.js";
+import { createUser, getUser, insertSession, getSession, deleteSession } from "./db.js";
 
 export interface SessionUser {
   id: string;
@@ -14,10 +14,7 @@ const tokenHash = (t: string) => crypto.createHash("sha256").update(t).digest("h
 export async function createSession(req: FastifyRequest, reply: FastifyReply, userId: string) {
   const raw = crypto.randomBytes(32).toString("base64url");
   const expires = new Date(Date.now() + SESSION_MS);
-  await q(
-    `INSERT INTO user_sessions(user_id, token_hash, user_agent, ip, expires_at) VALUES($1,$2,$3,$4,$5)`,
-    [userId, tokenHash(raw), req.headers["user-agent"] ?? null, req.ip, expires],
-  );
+  insertSession(tokenHash(raw), userId, expires.getTime());
   reply.setCookie(SESSION_COOKIE, raw, {
     httpOnly: true, sameSite: "lax", secure: config.nodeEnv === "production",
     path: "/", domain: config.cookieDomain, expires,
@@ -47,26 +44,18 @@ export function verifyWsTicket(ticket: string): string | null {
 export async function getUserFromRequest(req: FastifyRequest): Promise<SessionUser | null> {
   const raw = (req as any).cookies?.[SESSION_COOKIE] as string | undefined;
   if (raw) {
-    const { rows } = await q(
-      `SELECT u.id, u.username, u.character_id, s.expires_at
-       FROM user_sessions s JOIN users u ON u.id = s.user_id
-       WHERE s.token_hash = $1`,
-      [tokenHash(raw)],
-    );
-    const row = rows[0];
-    if (row && new Date(row.expires_at).getTime() >= Date.now()) {
-      return { id: row.id, username: row.username, characterId: row.character_id ?? null };
+    const s = getSession(tokenHash(raw));
+    if (s) {
+      const u = getUser(s.userId);
+      if (u) return { id: u.id, username: u.username, characterId: u.characterId ?? null };
     }
   }
   const ticket = (req as any).query?.ticket as string | undefined;
   if (ticket) {
     const userId = verifyWsTicket(ticket);
     if (userId) {
-      const { rows } = await q(
-        `SELECT id, username, character_id FROM users WHERE id = $1`, [userId],
-      );
-      const row = rows[0];
-      if (row) return { id: row.id, username: row.username, characterId: row.character_id ?? null };
+      const u = getUser(userId);
+      if (u) return { id: u.id, username: u.username, characterId: u.characterId ?? null };
     }
   }
   return null;
@@ -84,29 +73,12 @@ export async function requireAuth(req: FastifyRequest, reply: FastifyReply): Pro
 
 export async function destroySession(req: FastifyRequest, reply: FastifyReply) {
   const raw = (req as any).cookies?.[SESSION_COOKIE] as string | undefined;
-  if (raw) await q(`DELETE FROM user_sessions WHERE token_hash = $1`, [tokenHash(raw)]).catch(() => {});
+  if (raw) deleteSession(tokenHash(raw));
   reply.clearCookie(SESSION_COOKIE, { path: "/", domain: config.cookieDomain });
 }
 
-export async function ensureCharacter(userId: string): Promise<string> {
-  const { rows } = await q(`SELECT character_id FROM users WHERE id = $1`, [userId]);
-  const existing = rows[0]?.character_id;
-  if (existing) return existing;
-  const { rows: chars } = await q(`SELECT id FROM characters ORDER BY id`);
-  if (chars.length === 0) throw new Error("No characters available");
-  const pick = chars[Math.floor(Math.random() * chars.length)].id;
-  await q(`INSERT INTO user_characters(user_id, character_id) VALUES($1,$2) ON CONFLICT (user_id) DO UPDATE SET character_id = $2`, [userId, pick]);
-  await q(`UPDATE users SET character_id = $1 WHERE id = $2`, [pick, userId]);
-  return pick;
-}
-
+/** Always mint a fresh user with a randomized avatar (no persistence). */
 export async function findOrCreateUser(username: string): Promise<SessionUser> {
-  const { rows } = await q(
-    `SELECT id, username, character_id FROM users WHERE username = $1`, [username],
-  );
-  if (rows[0]) return { id: rows[0].id, username: rows[0].username, characterId: rows[0].character_id ?? null };
-  const { rows: inserted } = await q(`INSERT INTO users(username) VALUES($1) RETURNING id`, [username]);
-  const userId = String(inserted[0].id);
-  const characterId = await ensureCharacter(userId);
-  return { id: userId, username, characterId };
+  const u = createUser(username);
+  return { id: u.id, username: u.username, characterId: u.characterId };
 }

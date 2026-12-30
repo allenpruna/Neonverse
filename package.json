@@ -9,9 +9,6 @@
     "dev:web": "npm --workspace=@neonverse/web run dev",
     "build": "npm --workspace=@neonverse/server run build && npm --workspace=@neonverse/web run build",
     "start": "npm --workspace=@neonverse/server run start",
-    "db:up": "docker compose up -d postgres",
-    "db:down": "docker compose down",
-    "migrate": "npm --workspace=@neonverse/server run migrate",
     "check": "npm --workspace=@neonverse/server run build && npm --workspace=@neonverse/web run build"
   },
   "devDependencies": {

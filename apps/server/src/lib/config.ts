@@ -16,8 +16,6 @@ export const config = {
   port: int(process.env.PORT, 8787),
   host: process.env.HOST ?? "0.0.0.0",
   nodeEnv: process.env.NODE_ENV ?? "development",
-  databaseUrl:
-    process.env.DATABASE_URL ?? "postgres://neonverse:neonverse_dev_only@localhost:5433/neonverse",
   sessionSecret: process.env.SESSION_SECRET ?? "dev-only-change-me-please-32chars!!",
   voiceMaxDistance: int(process.env.VOICE_MAX_DISTANCE, 14),
   platformSize: int(process.env.PLATFORM_SIZE, 20),

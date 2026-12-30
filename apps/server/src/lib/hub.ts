@@ -1,5 +1,4 @@
 import type { WebSocket } from "@fastify/websocket";
-import { q } from "./db.js";
 import { verifyWsTicket } from "./auth.js";
 import { config } from "./config.js";
 
@@ -35,7 +34,6 @@ class Hub {
   add(conn: Conn) {
     this.conns.set(conn.ws, conn);
     this.byUser.set(conn.userId, conn);
-    q(`UPDATE users SET last_seen_at = now() WHERE id = $1`, [conn.userId]).catch(() => {});
   }
 
   remove(conn: Conn) {

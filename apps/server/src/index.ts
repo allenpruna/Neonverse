@@ -6,13 +6,10 @@ import rateLimit from "@fastify/rate-limit";
 import websocket from "@fastify/websocket";
 import fs from "node:fs/promises";
 import { config, assertProdSecrets } from "./lib/config.js";
-import { pool } from "./lib/db.js";
-import { initDB } from "./lib/db.js";
 import { authRoutes } from "./routes/auth.js";
 import { wsRoutes } from "./routes/ws.js";
 
 assertProdSecrets();
-await initDB();
 
 const app = Fastify({ logger: true, trustProxy: config.trustProxy });
 await app.register(helmet, { contentSecurityPolicy: false });
@@ -41,5 +38,6 @@ await app.listen({ port: config.port, host: config.host });
 console.log(`Neonverse server on http://${config.host}:${config.port} (env=${config.nodeEnv})`);
 
 for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, async () => {
-  await app.close().catch(() => {}); await pool.end().catch(() => {}); process.exit(0);
+  await app.close().catch(() => {});
+  process.exit(0);
 });
