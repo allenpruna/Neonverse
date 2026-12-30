@@ -113,6 +113,10 @@ class InMemoryDB {
       const row = this.users.find((r) => r.id === params[0]);
       return { rows: row ? [row] : [], rowCount: row ? 1 : 0 };
     }
+    // SELECT id, name, hair_color, outfit_color, accent_color, accessory FROM characters ORDER BY id
+    if (upper.startsWith("SELECT ID, NAME, HAIR_COLOR, OUTFIT_COLOR, ACCENT_COLOR, ACCESSORY FROM CHARACTERS")) {
+      return { rows: this.characters, rowCount: this.characters.length };
+    }
     // SELECT id, username, hair_color, outfit_color, accent_color, accessory FROM characters ORDER BY id
     if (upper.startsWith("SELECT ID, USERNAME, HAIR_COLOR, OUTFIT_COLOR, ACCENT_COLOR, ACCESSORY FROM CHARACTERS")) {
       return { rows: this.characters, rowCount: this.characters.length };
