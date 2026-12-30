@@ -20,16 +20,9 @@ export function useAuth() {
     }
   }, []);
 
-  const register = useCallback(async (username: string, email: string, password: string) => {
+  const join = useCallback(async (username: string) => {
     setError("");
-    const data = await api.register(username, email, password);
-    setUser({ id: data.user.id, username: data.user.username, characterId: data.user.characterId ?? null });
-    return data;
-  }, []);
-
-  const login = useCallback(async (username: string, password: string) => {
-    setError("");
-    const data = await api.login(username, password);
+    const data = await api.join(username);
     setUser({ id: data.user.id, username: data.user.username, characterId: data.user.characterId ?? null });
     return data;
   }, []);
@@ -39,10 +32,5 @@ export function useAuth() {
     setUser(null);
   }, []);
 
-  const changePassword = useCallback(async (current: string, nu: string) => {
-    await api.changePassword(current, nu);
-    return true;
-  }, []);
-
-  return { user, loading, error, setError, register, login, logout, loadMe, changePassword, isAuthenticated: !!user };
+  return { user, loading, error, setError, join, logout, loadMe, isAuthenticated: !!user };
 }

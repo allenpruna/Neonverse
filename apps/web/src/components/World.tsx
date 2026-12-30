@@ -11,7 +11,7 @@ const ACCEL = 16, FRICTION = 7, MAX_SPEED = 6.5, RADIUS = 0.5;
 const BOUND = PLATFORM_SIZE - RADIUS - 0.15;
 
 export function World() {
-  const { user, logout, changePassword, setError } = useAuth();
+  const { user, logout } = useAuth();
   const [connected, setConnected] = useState(false);
   const [players, setPlayers] = useState<Map<string, any>>(new Map());
   const [characters, setCharacters] = useState<ChibiData[]>([]);
@@ -386,7 +386,7 @@ export function World() {
         )}
       </div>
       <div ref={containerRef} className="canvas-wrap" style={{ width: "100%", height: "100%" }} id="canvas-container"></div>
-      {settingsOpen && <SettingsPanel user={user!} onClose={() => { setSettingsOpen(false); uiOpenRef.current = false; }} changePassword={changePassword} setError={setError} micEnabled={micEnabled} setMicEnabled={setMicEnabled} micMuted={micMuted} setMicMuted={setMicMuted} />}
+      {settingsOpen && <SettingsPanel user={user!} onClose={() => { setSettingsOpen(false); uiOpenRef.current = false; }} micEnabled={micEnabled} setMicEnabled={setMicEnabled} micMuted={micMuted} setMicMuted={setMicMuted} />}
     </div>
   );
 }

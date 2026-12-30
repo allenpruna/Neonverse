@@ -14,13 +14,9 @@ async function request(path: string, opts: RequestInit = {}): Promise<any> {
 }
 
 export const api = {
-  register: (username: string, email: string, password: string) =>
-    request("/api/auth/register", { method: "POST", body: JSON.stringify({ username, email, password, confirmPassword: password }) }),
-  login: (username: string, password: string) =>
-    request("/api/auth/login", { method: "POST", body: JSON.stringify({ username, password }) }),
+  join: (username: string) =>
+    request("/api/auth/join", { method: "POST", body: JSON.stringify({ username }) }),
   logout: () => request("/api/auth/logout", { method: "POST" }),
   me: () => request("/api/auth/me"),
-  changePassword: (current: string, nu: string) =>
-    request("/api/auth/change-password", { method: "POST", body: JSON.stringify({ currentPassword: current, newPassword: nu }) }),
   wsTicket: () => request("/api/auth/ws-ticket"),
 };

@@ -1,28 +1,15 @@
-import argon2 from "argon2";
 import crypto from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { config, SESSION_COOKIE, SESSION_MS } from "./config.js";
-
-export { SESSION_COOKIE };
 import { q } from "./db.js";
-
-export const hashPassword = (pw: string) =>
-  argon2.hash(pw, { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
-export const verifyPassword = (hash: string, pw: string) =>
-  argon2.verify(hash, pw).catch(() => false);
-
-const tokenHash = (t: string) => crypto.createHash("sha256").update(t).digest("hex");
-export function timingSafeEqualStr(a: string, b: string) {
-  const ba = Buffer.from(a), bb = Buffer.from(b);
-  return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
-}
 
 export interface SessionUser {
   id: string;
   username: string;
-  email: string;
   characterId: string | null;
 }
+
+const tokenHash = (t: string) => crypto.createHash("sha256").update(t).digest("hex");
 
 export async function createSession(req: FastifyRequest, reply: FastifyReply, userId: string) {
   const raw = crypto.randomBytes(32).toString("base64url");
@@ -61,14 +48,14 @@ export async function getUserFromRequest(req: FastifyRequest): Promise<SessionUs
   const raw = (req as any).cookies?.[SESSION_COOKIE] as string | undefined;
   if (raw) {
     const { rows } = await q(
-      `SELECT u.id, u.username, u.email, u.character_id, s.expires_at
+      `SELECT u.id, u.username, u.character_id, s.expires_at
        FROM user_sessions s JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = $1`,
       [tokenHash(raw)],
     );
     const row = rows[0];
     if (row && new Date(row.expires_at).getTime() >= Date.now()) {
-      return { id: row.id, username: row.username, email: row.email, characterId: row.character_id ?? null };
+      return { id: row.id, username: row.username, characterId: row.character_id ?? null };
     }
   }
   const ticket = (req as any).query?.ticket as string | undefined;
@@ -76,10 +63,10 @@ export async function getUserFromRequest(req: FastifyRequest): Promise<SessionUs
     const userId = verifyWsTicket(ticket);
     if (userId) {
       const { rows } = await q(
-        `SELECT id, username, email, character_id FROM users WHERE id = $1`, [userId],
+        `SELECT id, username, character_id FROM users WHERE id = $1`, [userId],
       );
       const row = rows[0];
-      if (row) return { id: row.id, username: row.username, email: row.email, characterId: row.character_id ?? null };
+      if (row) return { id: row.id, username: row.username, characterId: row.character_id ?? null };
     }
   }
   return null;
@@ -94,7 +81,6 @@ export async function requireAuth(req: FastifyRequest, reply: FastifyReply): Pro
   (req as any).user = user;
   return user;
 }
-export const currentUser = (req: FastifyRequest): SessionUser => (req as any).user;
 
 export async function destroySession(req: FastifyRequest, reply: FastifyReply) {
   const raw = (req as any).cookies?.[SESSION_COOKIE] as string | undefined;
@@ -103,9 +89,7 @@ export async function destroySession(req: FastifyRequest, reply: FastifyReply) {
 }
 
 export async function ensureCharacter(userId: string): Promise<string> {
-  const { rows } = await q(
-    `SELECT character_id FROM users WHERE id = $1`, [userId],
-  );
+  const { rows } = await q(`SELECT character_id FROM users WHERE id = $1`, [userId]);
   const existing = rows[0]?.character_id;
   if (existing) return existing;
   const { rows: chars } = await q(`SELECT id FROM characters ORDER BY id`);
@@ -114,4 +98,15 @@ export async function ensureCharacter(userId: string): Promise<string> {
   await q(`INSERT INTO user_characters(user_id, character_id) VALUES($1,$2) ON CONFLICT (user_id) DO UPDATE SET character_id = $2`, [userId, pick]);
   await q(`UPDATE users SET character_id = $1 WHERE id = $2`, [pick, userId]);
   return pick;
+}
+
+export async function findOrCreateUser(username: string): Promise<SessionUser> {
+  const { rows } = await q(
+    `SELECT id, username, character_id FROM users WHERE username = $1`, [username],
+  );
+  if (rows[0]) return { id: rows[0].id, username: rows[0].username, characterId: rows[0].character_id ?? null };
+  const { rows: inserted } = await q(`INSERT INTO users(username) VALUES($1) RETURNING id`, [username]);
+  const userId = String(inserted[0].id);
+  const characterId = await ensureCharacter(userId);
+  return { id: userId, username, characterId };
 }
